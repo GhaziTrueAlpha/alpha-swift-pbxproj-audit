@@ -30,3 +30,99 @@ public struct PbxObject {
     public let body: String
     public let line: Int
 }
+
+public enum PbxParser {
+    public static func lineIndex(for offset: Int, newlines: [Int]) -> Int {
+        var lo = 0
+        var hi = newlines.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if newlines[mid] < offset { lo = mid + 1 } else { hi = mid }
+        }
+        return lo + 1
+    }
+
+    public static func parseObjects(_ text: String) -> (objects: [PbxObject], duplicates: [(id: String, line: Int)]) {
+        let chars = Array(text)
+        var newlines: [Int] = []
+        for (idx, ch) in chars.enumerated() where ch == "\n" { newlines.append(idx) }
+        let marker = Array("objects = {")
+        var start = -1
+        var i = 0
+        while i + marker.count <= chars.count {
+            if chars[i] == "o" && Array(chars[i..<(i + marker.count)]) == marker {
+                start = i + marker.count
+                break
+            }
+            i += 1
+        }
+        guard start >= 0 else { return ([], []) }
+        var objects: [PbxObject] = []
+        var duplicates: [(id: String, line: Int)] = []
+        var seen = Set<String>()
+        var p = start
+        while p < chars.count {
+            if chars[p].isWhitespace { p += 1; continue }
+            if chars[p] == "/" && p + 1 < chars.count && chars[p + 1] == "*" {
+                p += 2
+                while p + 1 < chars.count && !(chars[p] == "*" && chars[p + 1] == "/") { p += 1 }
+                p = min(chars.count, p + 2)
+                continue
+            }
+            if chars[p] == "}" { break }
+            let idStart = p
+            while p < chars.count && chars[p].isHexDigit { p += 1 }
+            let id = String(chars[idStart..<p])
+            if id.count != 24 { p += 1; continue }
+            while p < chars.count && chars[p] != "=" && chars[p] != "}" && chars[p] != "\n" { p += 1 }
+            guard p < chars.count, chars[p] == "=" else { continue }
+            p += 1
+            while p < chars.count && chars[p].isWhitespace { p += 1 }
+            guard p < chars.count, chars[p] == "{" else { continue }
+            let bodyStart = p
+            var depth = 0
+            while p < chars.count {
+                let c = chars[p]
+                if c == "{" { depth += 1 }
+                else if c == "}" {
+                    depth -= 1
+                    if depth == 0 { p += 1; break }
+                }
+                p += 1
+            }
+            let body = String(chars[bodyStart..<min(p, chars.count)])
+            let line = lineIndex(for: idStart, newlines: newlines)
+            if !seen.insert(id).inserted { duplicates.append((id: id, line: line)) }
+            let isa = value(forKey: "isa", in: body) ?? "Unknown"
+            objects.append(PbxObject(id: id, isa: isa, body: body, line: line))
+        }
+        return (objects, duplicates)
+    }
+
+    public static func value(forKey key: String, in body: String) -> String? {
+        let pattern = "\\b" + NSRegularExpression.escapedPattern(for: key) + "\\s*=\\s*(\"[^\"]*\"|[^;\\s]+)"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = body as NSString
+        guard let m = regex.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        var raw = ns.substring(with: m.range(at: 1))
+        if raw.hasPrefix("\"") && raw.hasSuffix("\"") && raw.count >= 2 {
+            raw = String(raw.dropFirst().dropLast())
+        }
+        return raw
+    }
+
+    public static func idList(forKey key: String, in body: String) -> [String] {
+        let pattern = "\\b" + NSRegularExpression.escapedPattern(for: key) + "\\s*=\\s*\\(([^)]*)\\)"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else { return [] }
+        let ns = body as NSString
+        guard let m = regex.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return [] }
+        let inner = ns.substring(with: m.range(at: 1))
+        return allHexIDs(in: inner)
+    }
+
+    public static func allHexIDs(in value: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: "\\b[0-9A-Fa-f]{24}\\b") else { return [] }
+        let ns = value as NSString
+        return regex.matches(in: value, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
+    }
+}
