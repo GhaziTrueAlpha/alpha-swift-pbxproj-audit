@@ -126,3 +126,44 @@ public enum PbxParser {
         return regex.matches(in: value, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
     }
 }
+
+public struct Auditor {
+    public static func audit(projectFile: URL, rootDir: URL) -> AuditReport {
+        _ = rootDir
+        var findings: [Finding] = []
+        let text = (try? String(contentsOf: projectFile, encoding: .utf8)) ?? ""
+        if text.isEmpty {
+            findings.append(Finding(rule: "UNREADABLE_PROJECT", severity: "error", message: "project file is missing, empty or not UTF-8"))
+            return AuditReport(projectFile: projectFile.path, objectCount: 0, fileReferenceCount: 0, findings: findings)
+        }
+        let parsed = PbxParser.parseObjects(text)
+        let objects = parsed.objects
+        var byId: [String: PbxObject] = [:]
+        for obj in objects where byId[obj.id] == nil { byId[obj.id] = obj }
+        for dup in parsed.duplicates {
+            findings.append(Finding(rule: "DUPLICATE_ID", severity: "error", message: "object ID \(dup.id) is defined more than once", line: dup.line))
+        }
+        let refKeys = ["fileRef", "mainGroup", "productRefGroup"]
+        let listKeys = ["children", "files", "buildPhases", "targets", "dependencies", "packageProductDependencies"]
+        var reported = Set<String>()
+        for obj in objects {
+            var refs: [String] = []
+            for key in refKeys {
+                if let v = PbxParser.value(forKey: key, in: obj.body) {
+                    refs.append(contentsOf: PbxParser.allHexIDs(in: v))
+                }
+            }
+            for key in listKeys {
+                refs.append(contentsOf: PbxParser.idList(forKey: key, in: obj.body))
+            }
+            for ref in refs where byId[ref] == nil {
+                let marker = obj.id + ":" + ref
+                if reported.insert(marker).inserted {
+                    findings.append(Finding(rule: "DANGLING_ID", severity: "error", message: "\(obj.isa) references missing object \(ref)", line: obj.line))
+                }
+            }
+        }
+        let refCount = objects.filter { $0.isa == "PBXFileReference" }.count
+        return AuditReport(projectFile: projectFile.path, objectCount: objects.count, fileReferenceCount: refCount, findings: findings)
+    }
+}
