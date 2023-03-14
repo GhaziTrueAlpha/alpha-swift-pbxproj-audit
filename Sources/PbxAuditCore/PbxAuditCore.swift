@@ -128,8 +128,23 @@ public enum PbxParser {
 }
 
 public struct Auditor {
+    private static func join(_ base: String, _ rel: String) -> String {
+        if rel.hasPrefix("/") { return rel }
+        if rel.isEmpty { return base }
+        if base.hasSuffix("/") { return base + rel }
+        return base + "/" + rel
+    }
+
+    private static func displayPath(_ full: String, _ root: URL) -> String {
+        let std = URL(fileURLWithPath: full).standardizedFileURL.path
+        let rootPath = root.standardizedFileURL.path
+        if std.hasPrefix(rootPath + "/") {
+            return String(std.dropFirst(rootPath.count + 1))
+        }
+        return std
+    }
+
     public static func audit(projectFile: URL, rootDir: URL) -> AuditReport {
-        _ = rootDir
         var findings: [Finding] = []
         let text = (try? String(contentsOf: projectFile, encoding: .utf8)) ?? ""
         if text.isEmpty {
@@ -163,7 +178,59 @@ public struct Auditor {
                 }
             }
         }
-        let refCount = objects.filter { $0.isa == "PBXFileReference" }.count
+        var groupDir: [String: String] = [:]
+        var parentOf: [String: String] = [:]
+        for obj in objects {
+            for child in PbxParser.idList(forKey: "children", in: obj.body) {
+                parentOf[child] = obj.id
+            }
+        }
+        let projectObj = objects.first { $0.isa == "PBXProject" }
+        if let mainGroupID = projectObj.flatMap({ PbxParser.value(forKey: "mainGroup", in: $0.body) }) {
+            var stack: [(String, String)] = [(mainGroupID, rootDir.path)]
+            var visited = Set<String>()
+            while let (gid, parentPath) = stack.popLast() {
+                if !visited.insert(gid).inserted { continue }
+                guard let group = byId[gid], group.isa == "PBXGroup" || group.isa == "PBXVariantGroup" else { continue }
+                let own = PbxParser.value(forKey: "path", in: group.body)
+                let tree = PbxParser.value(forKey: "sourceTree", in: group.body) ?? "<group>"
+                let dir: String
+                if tree == "<absolute>", let own = own {
+                    dir = own
+                } else if tree == "SOURCE_ROOT" {
+                    dir = join(rootDir.path, own ?? "")
+                } else {
+                    dir = join(parentPath, own ?? "")
+                }
+                groupDir[gid] = dir
+                for child in PbxParser.idList(forKey: "children", in: group.body) {
+                    stack.append((child, dir))
+                }
+            }
+        }
+        var resolvedRefs = Set<String>()
+        var refCount = 0
+        for obj in objects where obj.isa == "PBXFileReference" {
+            refCount += 1
+            guard let rawPath = PbxParser.value(forKey: "path", in: obj.body) ?? PbxParser.value(forKey: "name", in: obj.body) else { continue }
+            let tree = PbxParser.value(forKey: "sourceTree", in: obj.body) ?? "<group>"
+            if tree == "BUILT_PRODUCTS_DIR" || tree == "SDKROOT" || tree == "DEVELOPER_DIR" { continue }
+            var full: String
+            if tree == "<absolute>" {
+                full = rawPath
+            } else if tree == "SOURCE_ROOT" {
+                full = join(rootDir.path, rawPath)
+            } else {
+                let base = parentOf[obj.id].flatMap { groupDir[$0] } ?? rootDir.path
+                full = join(base, rawPath)
+            }
+            let std = URL(fileURLWithPath: full).standardizedFileURL.path
+            resolvedRefs.insert(std)
+            if !FileManager.default.fileExists(atPath: std) {
+                findings.append(Finding(rule: "MISSING_FILE", severity: "error", message: "file reference \(rawPath) resolves to \(displayPath(full, rootDir)) which does not exist", line: obj.line))
+            }
+        }
+        _ = resolvedRefs
         return AuditReport(projectFile: projectFile.path, objectCount: objects.count, fileReferenceCount: refCount, findings: findings)
     }
 }
