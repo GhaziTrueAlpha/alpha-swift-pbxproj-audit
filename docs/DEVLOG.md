@@ -6,3 +6,6 @@
 ## v0.4.0 — 2021-12-21
 - prepare detect duplicate object IDs and dangling references implementation notes in DEVLOG
 
+## v0.7.0 — 2023-03-17
+- capture detect orphan source files on disk outside the project implementation notes in DEVLOG
+
