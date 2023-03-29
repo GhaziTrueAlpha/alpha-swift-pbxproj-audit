@@ -9,3 +9,6 @@
 ## v0.7.0 — 2023-03-17
 - capture detect orphan source files on disk outside the project implementation notes in DEVLOG
 
+## v0.8.0 — 2023-03-29
+- expand detect orphan source files on disk outside the project implementation notes in DEVLOG
+
