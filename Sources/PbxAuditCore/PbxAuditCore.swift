@@ -144,7 +144,7 @@ public struct Auditor {
         return std
     }
 
-    public static func audit(projectFile: URL, rootDir: URL) -> AuditReport {
+    public static func audit(projectFile: URL, rootDir: URL, checkOrphans: Bool = true) -> AuditReport {
         var findings: [Finding] = []
         let text = (try? String(contentsOf: projectFile, encoding: .utf8)) ?? ""
         if text.isEmpty {
@@ -230,7 +230,35 @@ public struct Auditor {
                 findings.append(Finding(rule: "MISSING_FILE", severity: "error", message: "file reference \(rawPath) resolves to \(displayPath(full, rootDir)) which does not exist", line: obj.line))
             }
         }
-        _ = resolvedRefs
+        if checkOrphans {
+            findings.append(contentsOf: scanOrphans(rootDir: rootDir, resolvedRefs: resolvedRefs))
+        }
         return AuditReport(projectFile: projectFile.path, objectCount: objects.count, fileReferenceCount: refCount, findings: findings)
+    }
+
+    private static func scanOrphans(rootDir: URL, resolvedRefs: Set<String>) -> [Finding] {
+        var findings: [Finding] = []
+        let exts: Set<String> = ["swift", "m", "mm", "c", "cc", "cpp", "h", "hpp", "storyboard", "xib", "xcassets", "plist", "strings", "metal", "json", "entitlements"]
+        let fm = FileManager.default
+        let rootURL = rootDir.standardizedFileURL
+        guard let en = fm.enumerator(at: rootURL, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else {
+            return findings
+        }
+        for case let url as URL in en {
+            let vals = try? url.resourceValues(forKeys: [.isDirectoryKey])
+            let isDir = vals?.isDirectory ?? url.hasDirectoryPath
+            let path = url.standardizedFileURL.path
+            let rel = path.hasPrefix(rootURL.path) ? String(path.dropFirst(rootURL.path.count)) : path
+            if rel.contains(".xcodeproj") || rel.contains("/.git") || rel.contains("/.build") || rel.contains("/DerivedData") {
+                en.skipDescendants()
+                continue
+            }
+            if isDir { continue }
+            let ext = url.pathExtension.lowercased()
+            if exts.contains(ext) && !resolvedRefs.contains(path) {
+                findings.append(Finding(rule: "ORPHAN_FILE", severity: "warning", message: "file on disk is not referenced by the project: \(rel)"))
+            }
+        }
+        return findings
     }
 }
