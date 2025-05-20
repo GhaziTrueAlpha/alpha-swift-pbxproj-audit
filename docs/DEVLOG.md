@@ -12,3 +12,6 @@
 ## v0.8.0 — 2023-03-29
 - expand detect orphan source files on disk outside the project implementation notes in DEVLOG
 
+## v0.10.0 — 2025-05-20
+- outline add CLI with JSON output, root override and exit codes implementation notes in DEVLOG
+
