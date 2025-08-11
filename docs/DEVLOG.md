@@ -15,3 +15,6 @@
 ## v0.10.0 — 2025-05-20
 - outline add CLI with JSON output, root override and exit codes implementation notes in DEVLOG
 
+## v0.12.0 — 2025-08-11
+- capture add sample Xcode project fixture and stray helper file implementation notes in DEVLOG
+
