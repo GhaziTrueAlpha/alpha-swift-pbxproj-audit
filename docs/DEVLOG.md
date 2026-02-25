@@ -18,3 +18,6 @@
 ## v0.12.0 — 2025-08-11
 - capture add sample Xcode project fixture and stray helper file implementation notes in DEVLOG
 
+## v0.14.0 — 2026-02-25
+- review add unit tests for parsing, duplicates and fixture audit implementation notes in DEVLOG
+
