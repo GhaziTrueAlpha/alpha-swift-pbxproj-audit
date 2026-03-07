@@ -21,3 +21,6 @@
 ## v0.14.0 — 2026-02-25
 - review add unit tests for parsing, duplicates and fixture audit implementation notes in DEVLOG
 
+## v0.15.0 — 2026-03-07
+- capture add unit tests for parsing, duplicates and fixture audit implementation notes in DEVLOG
+
