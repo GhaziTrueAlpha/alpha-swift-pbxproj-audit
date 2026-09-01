@@ -81,10 +81,17 @@ public enum PbxParser {
             guard p < chars.count, chars[p] == "{" else { continue }
             let bodyStart = p
             var depth = 0
+            var inQuote = false
             while p < chars.count {
                 let c = chars[p]
-                if c == "{" { depth += 1 }
-                else if c == "}" {
+                if inQuote {
+                    if c == "\\" { p += 2; continue }
+                    if c == "\"" { inQuote = false }
+                } else if c == "\"" {
+                    inQuote = true
+                } else if c == "{" {
+                    depth += 1
+                } else if c == "}" {
                     depth -= 1
                     if depth == 0 { p += 1; break }
                 }
@@ -100,13 +107,14 @@ public enum PbxParser {
     }
 
     public static func value(forKey key: String, in body: String) -> String? {
-        let pattern = "\\b" + NSRegularExpression.escapedPattern(for: key) + "\\s*=\\s*(\"[^\"]*\"|[^;\\s]+)"
+        let pattern = "\\b" + NSRegularExpression.escapedPattern(for: key) + "\\s*=\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^;\\s]+)"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let ns = body as NSString
         guard let m = regex.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return nil }
         var raw = ns.substring(with: m.range(at: 1))
         if raw.hasPrefix("\"") && raw.hasSuffix("\"") && raw.count >= 2 {
             raw = String(raw.dropFirst().dropLast())
+            raw = raw.replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
         }
         return raw
     }
