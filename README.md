@@ -4,15 +4,15 @@
 
 **Stack:** Swift
 
-**Status:** v0.15.0 development checkpoint (2026-03-07)
+**Status:** v0.18.0 development checkpoint (2026-09-13)
 
 ## Recent checkpoints
-- v0.10.0 (2025-05-20): outline add CLI with JSON output, root override and exit codes implementation notes in DEVLOG
-- v0.11.0 (2025-08-01): add CLI with JSON output, root override and exit codes
-- v0.12.0 (2025-08-11): capture add sample Xcode project fixture and stray helper file implementation notes in DEVLOG
 - v0.13.0 (2026-02-22): add sample Xcode project fixture and stray helper file
 - v0.14.0 (2026-02-25): review add unit tests for parsing, duplicates and fixture audit implementation notes in DEVLOG
 - v0.15.0 (2026-03-07): capture add unit tests for parsing, duplicates and fixture audit implementation notes in DEVLOG
+- v0.16.0 (2026-05-01): add unit tests for parsing, duplicates and fixture audit
+- v0.17.0 (2026-09-01): harden object scanner for quoted braces and escaped values
+- v0.18.0 (2026-09-13): review skip asset catalogs and sort findings deterministically implementation notes in DEVLOG
 
 ## Next milestone
-- v0.16.0: add unit tests for parsing, duplicates and fixture audit
+- v0.19.0: skip asset catalogs and sort findings deterministically

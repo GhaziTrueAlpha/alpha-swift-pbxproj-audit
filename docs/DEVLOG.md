@@ -24,3 +24,6 @@
 ## v0.15.0 — 2026-03-07
 - capture add unit tests for parsing, duplicates and fixture audit implementation notes in DEVLOG
 
+## v0.18.0 — 2026-09-13
+- review skip asset catalogs and sort findings deterministically implementation notes in DEVLOG
+
