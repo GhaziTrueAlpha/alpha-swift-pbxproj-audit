@@ -241,6 +241,13 @@ public struct Auditor {
         if checkOrphans {
             findings.append(contentsOf: scanOrphans(rootDir: rootDir, resolvedRefs: resolvedRefs))
         }
+        findings.sort { a, b in
+            if a.severity != b.severity { return a.severity == "error" }
+            let la = a.line ?? Int.max
+            let lb = b.line ?? Int.max
+            if la != lb { return la < lb }
+            return a.rule < b.rule
+        }
         return AuditReport(projectFile: projectFile.path, objectCount: objects.count, fileReferenceCount: refCount, findings: findings)
     }
 
@@ -261,8 +268,16 @@ public struct Auditor {
                 en.skipDescendants()
                 continue
             }
-            if isDir { continue }
             let ext = url.pathExtension.lowercased()
+            if isDir {
+                if ext == "xcassets" {
+                    if !resolvedRefs.contains(path) {
+                        findings.append(Finding(rule: "ORPHAN_FILE", severity: "warning", message: "asset catalog on disk is not referenced by the project: \(rel)"))
+                    }
+                    en.skipDescendants()
+                }
+                continue
+            }
             if exts.contains(ext) && !resolvedRefs.contains(path) {
                 findings.append(Finding(rule: "ORPHAN_FILE", severity: "warning", message: "file on disk is not referenced by the project: \(rel)"))
             }
