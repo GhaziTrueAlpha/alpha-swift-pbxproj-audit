@@ -27,3 +27,6 @@
 ## v0.18.0 — 2026-09-13
 - review skip asset catalogs and sort findings deterministically implementation notes in DEVLOG
 
+## v0.20.0 — 2026-10-17
+- prepare extend tests for quoted braces, multiline lists and orphan toggle implementation notes in DEVLOG
+
