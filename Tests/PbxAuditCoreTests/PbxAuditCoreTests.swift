@@ -45,8 +45,21 @@ final class PbxAuditCoreTests: XCTestCase {
         XCTAssertGreaterThan(report.errorCount, 0)
     }
 
+    func testOrphanScanCanBeDisabled() {
+        let report = Auditor.audit(projectFile: fixtureURL("Sample.xcodeproj/project.pbxproj"), rootDir: fixturesRoot(), checkOrphans: false)
+        XCTAssertFalse(report.findings.contains { $0.rule == "ORPHAN_FILE" })
+    }
+
     func testIDListParsesMultilineArrays() {
         let body = "{isa = PBXGroup; children = (\n\t\tA10000000000000000000001, /* App */\n\t\tA10000000000000000000002,\n\t); };"
         XCTAssertEqual(PbxParser.idList(forKey: "children", in: body), ["A10000000000000000000001", "A10000000000000000000002"])
+    }
+
+    func testQuotedPathsWithBracesDoNotBreakObjectScan() {
+        let text = "objects = {\n\tA1000000000000000000000A = {isa = PBXFileReference; path = \"Weird } Name.swift\"; sourceTree = \"<group>\"; };\n\tA1000000000000000000000B = {isa = PBXGroup; children = (A1000000000000000000000A, ); sourceTree = \"<group>\"; };\n};\n"
+        let parsed = PbxParser.parseObjects(text)
+        XCTAssertEqual(parsed.objects.count, 2)
+        XCTAssertEqual(PbxParser.value(forKey: "path", in: parsed.objects[0].body), "Weird } Name.swift")
+        XCTAssertEqual(parsed.objects[1].isa, "PBXGroup")
     }
 }
