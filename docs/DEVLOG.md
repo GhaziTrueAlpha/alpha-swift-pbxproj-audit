@@ -30,3 +30,6 @@
 ## v0.20.0 — 2026-10-17
 - prepare extend tests for quoted braces, multiline lists and orphan toggle implementation notes in DEVLOG
 
+## v0.22.0 — 2026-11-30
+- refine finalize CLI summary output, missing file checks and orphan switch implementation notes in DEVLOG
+
